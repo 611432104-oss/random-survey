@@ -20,9 +20,19 @@
     const savedGroup = localStorage.getItem(STORAGE_KEY);
 
     if (savedGroup) {
-      redirectToForm(Number(savedGroup));
+      showAssignment(Number(savedGroup));
     } else {
       requestAssignment();
+    }
+
+    // 顯示分派結果，2 秒後前往問卷
+    function showAssignment(group) {
+      document.getElementById("status").textContent =
+        "本次分派結果：第 " + group + " 組，正在前往問卷...";
+
+      setTimeout(function() {
+        redirectToForm(group);
+      }, 2000);
     }
 
     // 向 Apps Script 請求分派
@@ -48,7 +58,7 @@
             String(result.group)
           );
 
-          redirectToForm(result.group);
+          showAssignment(result.group);
         } else {
           showError("分派失敗，請稍後重新整理頁面。");
         }
