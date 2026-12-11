@@ -1,0 +1,92 @@
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>問卷加權隨機分派測試</title>
+</head>
+<body>
+  <p id="status">正在為您分派問卷，請稍候...</p>
+
+  <script src="url.js"></script>
+  <script>
+    const SCRIPT_URL =
+      "https://script.google.com/macros/s/AKfycbwxisp1WDbfCXnc2Ts1WgrbAJ_JxIKoTkNKKSmU8dWW7H8JIhi-OZdbAkvgfKrchXAO/exec";
+
+    const STORAGE_KEY = "weighted_survey_group";
+
+    // 檢查是否已有先前分派的組別
+    const savedGroup = localStorage.getItem(STORAGE_KEY);
+
+    if (savedGroup) {
+      redirectToForm(Number(savedGroup));
+    } else {
+      requestAssignment();
+    }
+
+    // 向 Apps Script 請求分派
+    function requestAssignment() {
+      const callbackName =
+        "assignmentCallback_" + Date.now();
+
+      const script = document.createElement("script");
+
+      window[callbackName] = function(result) {
+        delete window[callbackName];
+        script.remove();
+
+        if (
+          result &&
+          result.success === true &&
+          Number.isInteger(result.group) &&
+          result.group >= 1 &&
+          result.group <= 4
+        ) {
+          localStorage.setItem(
+            STORAGE_KEY,
+            String(result.group)
+          );
+
+          redirectToForm(result.group);
+        } else {
+          showError("分派失敗，請稍後重新整理頁面。");
+        }
+      };
+
+      script.onerror = function() {
+        delete window[callbackName];
+        script.remove();
+        showError("目前無法連接分派系統，請稍後再試。");
+      };
+
+      script.src =
+        SCRIPT_URL +
+        "?callback=" +
+        encodeURIComponent(callbackName);
+
+      document.body.appendChild(script);
+    }
+
+    // 前往對應的 Google 表單
+    function redirectToForm(group) {
+      if (
+        !Array.isArray(urls) ||
+        urls.length !== 4 ||
+        !urls[group - 1]
+      ) {
+        showError("問卷網址設定有誤，請聯絡研究人員。");
+        return;
+      }
+
+      window.location.replace(urls[group - 1]);
+    }
+
+    // 顯示錯誤訊息
+    function showError(message) {
+      document.getElementById("status").textContent =
+        message;
+    }
+  </script>
+</body>
+</html>
