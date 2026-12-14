@@ -71,31 +71,36 @@
         }
       }
 
-      window[callbackName] = function(result) {
-        if (requestFinished || completed) return;
+window[callbackName] = function(result) {
+  if (requestFinished || completed) return;
 
-        if (
-          result &&
-          result.success === true &&
-          Number.isInteger(result.group) &&
-          result.group >= 1 &&
-          result.group <= 4
-        ) {
-          requestFinished = true;
-          completed = true;
-          cleanup();
-          redirectToForm(result.group);
-        } else {
-          retryOrStop();
-        }
-      };
+  if (
+    result &&
+    result.success === true &&
+    Number.isInteger(result.group) &&
+    result.group >= 1 &&
+    result.group <= 4
+  ) {
 
-      script.onerror = retryOrStop;
+    // 測試：第一次收到伺服器回應時，
+    // 故意不處理，模擬瀏覽器未能接收有效結果。
+    if (attempts === 1) {
+      console.log("測試：第一次回應暫不處理，等待逾時重試。");
+      return;
+    }
 
-      const timeoutId = setTimeout(
-        retryOrStop,
-        REQUEST_TIMEOUT
-      );
+    console.log("第二次回應：", result);
+
+    requestFinished = true;
+    completed = true;
+    cleanup();
+
+    redirectToForm(result.group);
+
+  } else {
+    retryOrStop();
+  }
+};
 
       script.src =
         SCRIPT_URL +
