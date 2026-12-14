@@ -9,32 +9,101 @@
 <body>
   <p id="status">正在為您分派問卷，請稍候...</p>
 
-  <script src="url.js"></script>
   <script>
+    // 四份 Google 表單網址
+    const FORM_URLS = [
+      "https://docs.google.com/forms/d/e/1FAIpQLSer-Z0ZXxx6kwEcMg20XxMN4lxvquAbsLizGiTa6frDEoEq6Q/viewform?usp=dialog",
+      "https://docs.google.com/forms/d/e/1FAIpQLScA_CrjYPwziodjbNUqeMtb0axgNGcCXR61ZBaiqUtP4jT_2g/viewform?usp=dialog",
+      "https://docs.google.com/forms/d/e/1FAIpQLSegi_xUB-lGf3OTeSN8LutGvxcitNhDHLihpDzGvNCg9h8Tjg/viewform?usp=dialog",
+      "https://docs.google.com/forms/d/e/1FAIpQLSe7NvIPoQLg3pqgBGSrm8btVzW8o04f2tKCDTMgmcwTFAJr-Q/viewform?usp=dialog"
+    ];
+
     const SCRIPT_URL =
       "https://script.google.com/macros/s/AKfycbwxisp1WDbfCXnc2Ts1WgrbAJ_JxIKoTkNKKSmU8dWW7H8JIhi-OZdbAkvgfKrchXAO/exec";
 
-    const STORAGE_KEY = "weighted_survey_group";
+    // 正式版獨立儲存紀錄，不與測試版共用
+    const STORAGE_KEY = "weighted_survey_group_official";
 
-    // 檢查是否已有先前分派的組別
-    const savedGroup = localStorage.getItem(STORAGE_KEY);
+    // 讀取先前分派的組別
+    function getSavedGroup() {
+      try {
+        const savedGroup = Number(
+          localStorage.getItem(STORAGE_KEY)
+        );
 
-    if (savedGroup) {
-      redirectToForm(Number(savedGroup));
+        if (
+          Number.isInteger(savedGroup) &&
+          savedGroup >= 1 &&
+          savedGroup <= 4
+        ) {
+          return savedGroup;
+        }
+      } catch (error) {
+        // 無法讀取儲存資料時，繼續進行新的分派
+      }
+
+      return null;
+    }
+
+    // 儲存分派結果
+    function saveGroup(group) {
+      try {
+        localStorage.setItem(
+          STORAGE_KEY,
+          String(group)
+        );
+      } catch (error) {
+        // 無法儲存時仍繼續前往問卷
+      }
+    }
+
+    // 檢查是否已有分派紀錄
+    const savedGroup = getSavedGroup();
+
+    if (savedGroup !== null) {
+      redirectToForm(savedGroup);
     } else {
       requestAssignment();
     }
 
-    // 向 Apps Script 請求分派
+    // 向 Apps Script 請求加權分派
     function requestAssignment() {
       const callbackName =
         "assignmentCallback_" + Date.now();
 
       const script = document.createElement("script");
 
-      window[callbackName] = function(result) {
+      let finished = false;
+      let timeoutId;
+
+      // 結束請求並清除資源
+      function cleanup() {
+        clearTimeout(timeoutId);
         delete window[callbackName];
         script.remove();
+      }
+
+      // 使用純隨機方式作為備援
+      function fallbackRandom() {
+        if (finished) return;
+
+        finished = true;
+        cleanup();
+
+        const randomGroup =
+          Math.floor(Math.random() * 4) + 1;
+
+        saveGroup(randomGroup);
+
+        document.getElementById("status").textContent =
+          "加權分派暫時無法使用，已改採隨機分派，正在前往問卷...";
+
+        redirectToForm(randomGroup);
+      }
+
+      // 接收 Apps Script 回傳結果
+      window[callbackName] = function(result) {
+        if (finished) return;
 
         if (
           result &&
@@ -43,22 +112,25 @@
           result.group >= 1 &&
           result.group <= 4
         ) {
-          localStorage.setItem(
-            STORAGE_KEY,
-            String(result.group)
-          );
+          finished = true;
+          cleanup();
 
+          saveGroup(result.group);
           redirectToForm(result.group);
         } else {
-          showError("分派失敗，請稍後重新整理頁面。");
+          fallbackRandom();
         }
       };
 
+      // 連線失敗時啟動備援
       script.onerror = function() {
-        delete window[callbackName];
-        script.remove();
-        showError("目前無法連接分派系統，請稍後再試。");
+        fallbackRandom();
       };
+
+      // 超過 8 秒沒有回應時啟動備援
+      timeoutId = setTimeout(function() {
+        fallbackRandom();
+      }, 8000);
 
       script.src =
         SCRIPT_URL +
@@ -71,15 +143,16 @@
     // 前往對應的 Google 表單
     function redirectToForm(group) {
       if (
-        !Array.isArray(urls) ||
-        urls.length !== 4 ||
-        !urls[group - 1]
+        !Number.isInteger(group) ||
+        group < 1 ||
+        group > 4 ||
+        !FORM_URLS[group - 1]
       ) {
         showError("問卷網址設定有誤，請聯絡研究人員。");
         return;
       }
 
-      window.location.replace(urls[group - 1]);
+      window.location.replace(FORM_URLS[group - 1]);
     }
 
     // 顯示錯誤訊息
