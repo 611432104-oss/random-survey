@@ -101,7 +101,12 @@ window[callbackName] = function(result) {
     retryOrStop();
   }
 };
-
+      
+      const timeoutId = setTimeout(
+        retryOrStop,
+        REQUEST_TIMEOUT
+      );
+      
       script.src =
         SCRIPT_URL +
         "?callback=" + encodeURIComponent(callbackName) +
