@@ -48,7 +48,9 @@ function getOrCreateRequestId() {
 }
 
 const requestId = getOrCreateRequestId();
-
+console.log("本次使用的 Request ID：", requestId);
+console.log("瀏覽器保存的 Request ID：", localStorage.getItem(REQUEST_ID_KEY));
+    
     let attempts = 0;
     let completed = false;
 
