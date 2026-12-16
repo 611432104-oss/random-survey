@@ -84,8 +84,8 @@ window[callbackName] = function(result) {
 
     // 測試：第一次收到伺服器回應時，
     // 故意不處理，模擬瀏覽器未能接收有效結果。
-    if (attempts <= MAX_ATTEMPTS) {
-    console.log("測試：暫不處理伺服器回應，等待逾時重試。");
+    if (attempts === 1) {
+    console.log("測試：第一次回應暫不處理，等待逾時重試。");
     return;
     }
 
