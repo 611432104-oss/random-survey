@@ -1,0 +1,143 @@
+
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>問卷填答</title>
+</head>
+<body>
+  <p id="status">正在為您分派問卷，請稍候...</p>
+
+  <script>
+    // 四份 Google 表單網址
+    const FORM_URLS = [
+      "https://docs.google.com/forms/d/e/1FAIpQLSer-Z0ZXxx6kwEcMg20XxMN4lxvquAbsLizGiTa6frDEoEq6Q/viewform?usp=dialog",
+      "https://docs.google.com/forms/d/e/1FAIpQLScA_CrjYPwziodjbNUqeMtb0axgNGcCXR61ZBaiqUtP4jT_2g/viewform?usp=dialog",
+      "https://docs.google.com/forms/d/e/1FAIpQLSegi_xUB-lGf3OTeSN8LutGvxcitNhDHLihpDzGvNCg9h8Tjg/viewform?usp=dialog",
+      "https://docs.google.com/forms/d/e/1FAIpQLSe7NvIPoQLg3pqgBGSrm8btVzW8o04f2tKCDTMgmcwTFAJr-Q/viewform?usp=dialog"
+    ];
+
+    // 新版 Wei 測試 Web App
+  const SCRIPT_URL =
+  "https://script.google.com/macros/s/AKfycby6ojw2VS1Re4GUI7KiKiPill3942PTCoatu_ffuzmzuub76U4mcQSiK_-ptW2mLWuOPA/exec";
+
+    const MAX_ATTEMPTS = 3;
+    const REQUEST_TIMEOUT = 10000;
+
+    // 優先沿用瀏覽器保存的 requestId
+const REQUEST_ID_KEY = "wei_assignment_request_id";
+
+function getOrCreateRequestId() {
+  let savedId = localStorage.getItem(REQUEST_ID_KEY);
+
+  if (savedId) {
+    return savedId;
+  }
+
+  // 第一次進入才建立新的 requestId
+  const newId =
+    "WEI_" +
+    Date.now() +
+    "_" +
+    Math.random().toString(36).slice(2, 12);
+
+  localStorage.setItem(REQUEST_ID_KEY, newId);
+
+  return newId;
+}
+
+const requestId = getOrCreateRequestId();
+console.log("本次使用的 Request ID：", requestId);
+console.log("瀏覽器保存的 Request ID：", localStorage.getItem(REQUEST_ID_KEY));
+    
+    let attempts = 0;
+    let completed = false;
+
+    function updateStatus(message) {
+      document.getElementById("status").textContent = message;
+    }
+
+    function requestAssignment() {
+      if (completed) return;
+
+      attempts++;
+
+      const callbackName =
+        "weiCallback_" + Date.now() + "_" + attempts;
+
+      const script = document.createElement("script");
+
+      let requestFinished = false;
+
+      function cleanup() {
+        clearTimeout(timeoutId);
+        delete window[callbackName];
+        script.remove();
+      }
+
+      function retryOrStop() {
+        if (requestFinished || completed) return;
+
+        requestFinished = true;
+        cleanup();
+
+        if (attempts < MAX_ATTEMPTS) {
+          updateStatus("系統目前較忙碌，正在重新嘗試，請稍候...");
+          setTimeout(requestAssignment, 1000);
+        } else {
+          updateStatus("目前無法完成問卷分派，請稍後重新進入。");
+        }
+      }
+
+window[callbackName] = function(result) {
+  if (requestFinished || completed) return;
+
+  if (
+  result &&
+  result.success === true &&
+  Number.isInteger(result.group) &&
+  result.group >= 1 &&
+  result.group <= 4
+) {
+
+  requestFinished = true;
+  completed = true;
+  cleanup();
+
+  redirectToForm(result.group);
+
+} else {
+  retryOrStop();
+}
+};
+      
+      const timeoutId = setTimeout(
+        retryOrStop,
+        REQUEST_TIMEOUT
+      );
+      
+      script.src =
+        SCRIPT_URL +
+        "?callback=" + encodeURIComponent(callbackName) +
+        "&requestId=" + encodeURIComponent(requestId);
+
+      document.body.appendChild(script);
+    }
+
+function redirectToForm(group) {
+  updateStatus(
+    "測試完成！\n" +
+    "分派組別：第 " + group + " 組\n" +
+    "Request ID：" + requestId
+  );
+  console.log("分派測試結果：", {
+    group: group,
+    requestId: requestId
+  });
+}
+
+    requestAssignment();
+  </script>
+</body>
+</html>
