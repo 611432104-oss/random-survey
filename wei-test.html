@@ -123,16 +123,18 @@ window[callbackName] = function(result) {
       document.body.appendChild(script);
     }
 
-    function redirectToForm(group) {
-      const formUrl = FORM_URLS[group - 1];
+function redirectToForm(group) {
+  updateStatus(
+    "測試完成！\n" +
+    "分派組別：第 " + group + " 組\n" +
+    "Request ID：" + requestId
+  );
 
-      if (!formUrl) {
-        updateStatus("問卷網址設定有誤，請聯絡研究人員。");
-        return;
-      }
-
-      window.location.replace(formUrl);
-    }
+  console.log("分派測試結果：", {
+    group: group,
+    requestId: requestId
+  });
+}
 
     requestAssignment();
   </script>
