@@ -25,12 +25,29 @@
     const MAX_ATTEMPTS = 3;
     const REQUEST_TIMEOUT = 10000;
 
-    // 同一次進入流程只產生一個 requestId
-    const requestId =
-      "WEI_" +
-      Date.now() +
-      "_" +
-      Math.random().toString(36).slice(2, 12);
+    // 優先沿用瀏覽器保存的 requestId
+const REQUEST_ID_KEY = "wei_assignment_request_id";
+
+function getOrCreateRequestId() {
+  let savedId = localStorage.getItem(REQUEST_ID_KEY);
+
+  if (savedId) {
+    return savedId;
+  }
+
+  // 第一次進入才建立新的 requestId
+  const newId =
+    "WEI_" +
+    Date.now() +
+    "_" +
+    Math.random().toString(36).slice(2, 12);
+
+  localStorage.setItem(REQUEST_ID_KEY, newId);
+
+  return newId;
+}
+
+const requestId = getOrCreateRequestId();
 
     let attempts = 0;
     let completed = false;
